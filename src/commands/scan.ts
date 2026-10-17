@@ -1,13 +1,17 @@
-import { Client, CommandInteraction, TextChannel } from "discord.js";
-import { CHANNELS, EXCLUDED_USERS, ROLES } from "../config/constants";
-import { BotCommand, FailedUser, ProcessedUser } from "../types";
+import { ChatInputCommandInteraction, Client } from "discord.js";
+import { CHANNELS } from "../config/constants";
+import { BotCommand, VerificationOutcome } from "../types";
+import { announceBatch } from "../services/announcer";
+import { verifyMessage } from "../services/verification-service";
 import {
-  canManageMessages,
-  canManageRoles,
-  checkMessageRequirements,
-  getFailureReason,
+  fetchTextChannel,
+  getFailedUsers,
+  getPassedUsers,
+  isScannableMessage,
   logger,
   messages,
+  runCommand,
+  summarizeOutcomes,
 } from "../utils";
 
 export const command: BotCommand = {
@@ -15,113 +19,56 @@ export const command: BotCommand = {
   description: "Scan recent messages in this channel and update roles",
 
   async execute(
-    interaction: CommandInteraction,
+    interaction: ChatInputCommandInteraction,
     client: Client,
   ): Promise<void> {
     logger.info("Scan command received!");
 
-    try {
-      await interaction.deferReply();
-
-      const targetChannel = (await client.channels.fetch(
-        CHANNELS.MONITOR,
-      )) as TextChannel;
+    await runCommand(interaction, async () => {
+      const targetChannel = await fetchTextChannel(client, CHANNELS.MONITOR);
       if (!targetChannel) {
-        await interaction.editReply("Could not find target channel.");
+        await interaction.editReply("Could not find the monitor channel.");
+        return;
+      }
+
+      const botMember = interaction.guild?.members.me;
+      if (!botMember) {
+        await interaction.editReply(
+          "This command can only be used in a server.",
+        );
         return;
       }
 
       const messagesList = await targetChannel.messages.fetch({ limit: 100 });
       logger.info(`Found ${messagesList.size} messages`);
 
-      let deletedCount = 0;
-      const processedUsers: (ProcessedUser & { originalMessage: string })[] =
-        [];
-      const failedUsers: FailedUser[] = [];
-      const botMember = interaction.guild?.members.me;
-      const canDelete = botMember && canManageMessages(botMember);
-      const canAssign = botMember && canManageRoles(botMember);
-
-      for (const msg of messagesList.values()) {
-        if (msg.author.bot || EXCLUDED_USERS.includes(msg.author.username))
-          continue;
-
-        const { meetsAllConditions } = checkMessageRequirements(
-          msg.content,
-          msg.author,
-        );
-
-        if (!meetsAllConditions) {
-          failedUsers.push({
-            username: msg.author.username,
-            reason: getFailureReason(msg.content, msg.author),
-            originalMessage: msg.content.substring(0, 100),
-          });
-          if (canDelete) {
-            await msg
-              .delete()
-              .catch((e) => logger.error(`Failed to delete: ${e.message}`));
-            deletedCount++;
-          }
-          continue;
-        }
-
-        const member = await interaction.guild?.members
-          .fetch(msg.author.id)
-          .catch(() => null);
-        if (!member) {
-          failedUsers.push({
-            username: msg.author.username,
-            reason: "could not fetch member",
-            originalMessage: msg.content.substring(0, 100),
-          });
-          continue;
-        }
-
-        if (canAssign) {
-          await member.roles.add(ROLES.VERIFIED);
-          await member.roles.remove(ROLES.UNVERIFIED);
-          processedUsers.push({
-            id: msg.author.id,
-            username: msg.author.username,
-            originalMessage: msg.content.substring(0, 100),
-          });
-          if (canDelete) {
-            await msg
-              .delete()
-              .catch((e) => logger.error(`Failed to delete: ${e.message}`));
-            deletedCount++;
-          }
-        }
+      // Process sequentially so a user who posted multiple messages is verified
+      // once: after the first message is handled the member cache reflects the
+      // verified role and the remaining messages are skipped by the guard.
+      const outcomes: VerificationOutcome[] = [];
+      for (const message of messagesList.values()) {
+        if (!isScannableMessage(message)) continue;
+        outcomes.push(await verifyMessage(message, botMember));
       }
 
-      await interaction.editReply(
-        `📊 **Summary:**\n• Processed: ${processedUsers.length}\n• Deleted: ${deletedCount}`,
-      );
+      const summary = summarizeOutcomes(outcomes);
+      const processedUsers = getPassedUsers(outcomes);
+      const failedUsers = getFailedUsers(outcomes);
+
+      await interaction.editReply(messages.getScanSummary(summary));
 
       if (processedUsers.length) {
-        const passedList = messages.getPassSummary(processedUsers);
-        await interaction.followUp(passedList.substring(0, 2000));
-
-        const celebrationChannel = (await client.channels.fetch(
-          CHANNELS.CELEBRATION,
-        )) as TextChannel;
-        const userMentions = processedUsers.map((u) => `<@${u.id}>`);
-        await celebrationChannel.send(
-          messages.getBatchSuccessMessage(userMentions),
+        await interaction.followUp(
+          messages.getPassSummary(processedUsers).substring(0, 2000),
         );
-        logger.success(
-          `Sent congratulations to ${processedUsers.length} user(s)`,
-        );
+        await announceBatch(client, processedUsers);
       }
 
       if (failedUsers.length) {
-        const failedList = messages.getFailSummary(failedUsers);
-        await interaction.followUp(failedList.substring(0, 2000));
+        await interaction.followUp(
+          messages.getFailSummary(failedUsers).substring(0, 2000),
+        );
       }
-    } catch (error) {
-      logger.error("Scan error:", error);
-      await interaction.editReply("Error scanning messages.").catch(() => {});
-    }
+    });
   },
 };

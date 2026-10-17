@@ -1,28 +1,22 @@
-import { Client, Interaction } from "discord.js";
 import { BotEvent, ExtendedClient } from "../types";
 import { logger } from "../utils";
 
-export const event: BotEvent = {
+export const event: BotEvent<"interactionCreate"> = {
   name: "interactionCreate",
   once: false,
 
-  async execute(interaction: Interaction, client: Client): Promise<void> {
-    if (!interaction.isCommand()) return;
+  // The user-facing error contract is owned by `runCommand` inside each
+  // command; this guard only logs, so a command can never be reported twice.
+  async execute(client: ExtendedClient, interaction): Promise<void> {
+    if (!interaction.isChatInputCommand()) return;
 
-    const extendedClient = client as ExtendedClient;
-    const command = extendedClient.commands?.get(interaction.commandName);
+    const command = client.commands?.get(interaction.commandName);
     if (!command) return;
 
     try {
       await command.execute(interaction, client);
     } catch (error) {
       logger.error(`Error executing ${interaction.commandName}:`, error);
-      await interaction
-        .reply({
-          content: "There was an error executing this command!",
-          ephemeral: true,
-        })
-        .catch(() => {});
     }
   },
 };

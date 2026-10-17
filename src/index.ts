@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits, Partials } from "discord.js";
 import dotenv from "dotenv";
-import { validateConfig } from "./config/constants";
+import { validateConfig, getDiscordToken } from "./config/constants";
 import { commandHandler } from "./handlers/command-handler";
 import { eventHandler } from "./handlers/event-handler";
 import { ExtendedClient } from "./types";
@@ -31,8 +31,10 @@ commandHandler(client);
 eventHandler(client);
 
 // Login
-const token = process.env.DISCORD_TOKEN;
-if (!token) {
+let token: string;
+try {
+  token = getDiscordToken();
+} catch (error) {
   logger.error("DISCORD_TOKEN is not set in environment variables");
   process.exit(1);
 }

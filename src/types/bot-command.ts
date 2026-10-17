@@ -1,7 +1,10 @@
-import { Client, CommandInteraction } from "discord.js";
+import { ChatInputCommandInteraction, Client } from "discord.js";
 
 export interface BotCommand {
   name: string;
   description: string;
-  execute: (interaction: CommandInteraction, client: Client) => Promise<void>;
+  execute: (
+    interaction: ChatInputCommandInteraction,
+    client: Client,
+  ) => Promise<void>;
 }

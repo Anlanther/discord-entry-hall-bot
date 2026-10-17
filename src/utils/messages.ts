@@ -1,5 +1,5 @@
 import { CHANNELS } from "../config/constants";
-import { FailedUser, ProcessedUser } from "../types";
+import { FailedUser, ProcessedUser, ScanSummary } from "../types";
 
 export const messages = {
   // For real-time BOT channel logging
@@ -20,6 +20,9 @@ export const messages = {
       : `Hi ${userMentions.join(", ")}! Feel free to tell us more about yourselves in <#${CHANNELS.INTRODUCTIONS}> ☺️ or if you just want to chat head on to <#${CHANNELS.CHAT}>`,
 
   // For command reply summaries
+  getScanSummary: (summary: ScanSummary): string =>
+    `📊 **Summary:**\n• Processed: ${summary.processed}\n• Deleted: ${summary.deleted}`,
+
   getPassSummary: (processedUsers: ProcessedUser[]): string =>
     `✅ **Passed (${processedUsers.length}):**\n${processedUsers
       .map(

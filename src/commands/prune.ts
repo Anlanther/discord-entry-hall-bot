@@ -1,21 +1,20 @@
-import { Client, CommandInteraction } from "discord.js";
-import { ROLES, UNVERIFIED_PRUNE_PERIOD_MS } from "../config/constants";
+import { ChatInputCommandInteraction, Client } from "discord.js";
+import { ROLES } from "../config/constants";
 import { BotCommand } from "../types";
-import { canKickMembers, logger, messages } from "../utils";
+import { pruneUnverifiedMembers } from "../services/prune-service";
+import { canKickMembers, logger, messages, runCommand } from "../utils";
 
 export const command: BotCommand = {
   name: "prune",
   description: "Kick unverified members who joined over 48 hours ago",
 
   async execute(
-    interaction: CommandInteraction,
-    client: Client,
+    interaction: ChatInputCommandInteraction,
+    _client: Client,
   ): Promise<void> {
     logger.info("Prune command received!");
 
-    try {
-      await interaction.deferReply();
-
+    await runCommand(interaction, async () => {
       const guild = interaction.guild;
       if (!guild) {
         await interaction.editReply(
@@ -32,8 +31,6 @@ export const command: BotCommand = {
         return;
       }
 
-      await guild.members.fetch();
-
       const targetRole = guild.roles.cache.get(ROLES.UNVERIFIED);
       if (!targetRole) {
         await interaction.editReply(
@@ -42,53 +39,25 @@ export const command: BotCommand = {
         return;
       }
 
-      const cutoffTime = Date.now() - UNVERIFIED_PRUNE_PERIOD_MS;
-
-      const membersToKick = [...guild.members.cache.values()].filter(
-        (member) =>
-          member.roles.cache.has(targetRole.id) &&
-          member.joinedTimestamp &&
-          member.joinedTimestamp <= cutoffTime,
+      const summary = await pruneUnverifiedMembers(
+        guild,
+        targetRole.id,
+        interaction.user.tag,
       );
-
-      logger.info(`Found ${membersToKick.length} members to kick`);
-
-      if (membersToKick.length === 0) {
-        await interaction.editReply(messages.pruneNoMembers(targetRole.name));
-        return;
-      }
-
-      let kickedCount = 0;
-      for (const member of membersToKick) {
-        try {
-          await member.kick(
-            `Pruned by ${interaction.user.tag} - Unverified >48 hours`,
-          );
-          kickedCount++;
-          logger.info(`Kicked ${member.user.tag}`);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (error) {
-          logger.error(`Failed to kick ${member.user.tag}:`, error);
-        }
-      }
+      logger.info(`Found ${summary.total} members to kick`);
 
       await interaction.editReply(
-        messages.pruneSuccess(
-          kickedCount,
-          membersToKick.length,
-          targetRole.name,
-        ),
+        summary.total === 0
+          ? messages.pruneNoMembers(targetRole.name)
+          : messages.pruneSuccess(
+              summary.kicked,
+              summary.total,
+              targetRole.name,
+            ),
       );
       logger.success(
-        `Pruned ${kickedCount}/${membersToKick.length} unverified members`,
+        `Pruned ${summary.kicked}/${summary.total} unverified members`,
       );
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Unknown error";
-      await interaction
-        .editReply(messages.pruneError(errorMessage))
-        .catch(() => {});
-      logger.error("Prune error:", error);
-    }
+    });
   },
 };

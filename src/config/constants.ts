@@ -30,6 +30,11 @@ function getEnvArray(key: string): string[] {
   return value.split(",").filter((item) => item.trim().length > 0);
 }
 
+// Bot token (validated lazily so it is read through a single owner)
+export function getDiscordToken(): string {
+  return getEnvVariable("DISCORD_TOKEN");
+}
+
 // Role IDs
 export const ROLES = {
   VERIFIED: getEnvVariable("VERIFIED_ROLE_ID"),

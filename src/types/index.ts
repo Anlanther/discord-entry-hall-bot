@@ -4,3 +4,6 @@ export * from "./extended-client";
 export * from "./failed-user";
 export * from "./message-check-result";
 export * from "./processed-user";
+export * from "./prune";
+export * from "./scan";
+export * from "./verification-outcome";
