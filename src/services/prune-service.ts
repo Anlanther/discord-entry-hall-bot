@@ -5,11 +5,7 @@ import { logger } from "../utils";
 
 const KICK_THROTTLE_MS = 1000;
 
-/**
- * Kicks every member holding the given role who joined before the prune
- * threshold. Kicks are throttled to avoid rate limiting and each failure is
- * logged without aborting the rest of the batch.
- */
+// Kicks are throttled to avoid rate limiting; one failure does not abort the batch.
 export async function pruneUnverifiedMembers(
   guild: Guild,
   roleId: string,

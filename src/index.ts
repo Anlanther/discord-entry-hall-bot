@@ -8,7 +8,6 @@ import { logger } from "./utils";
 
 dotenv.config();
 
-// Validate configuration before starting
 try {
   validateConfig();
 } catch (error) {
@@ -26,11 +25,9 @@ const client = new Client({
   partials: [Partials.Channel],
 }) as ExtendedClient;
 
-// Load handlers
 commandHandler(client);
 eventHandler(client);
 
-// Login
 let token: string;
 try {
   token = getDiscordToken();
@@ -41,7 +38,6 @@ try {
 
 client.login(token);
 
-// Global error handlers
 process.on("unhandledRejection", (error: Error) => {
   logger.error("Unhandled promise rejection:", error);
 });

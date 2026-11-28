@@ -1,12 +1,7 @@
 import { ChatInputCommandInteraction, MessageFlags } from "discord.js";
 import { logger } from "./logger";
 
-/**
- * Runs a command body: defers the reply, executes the work, and owns the
- * error contract for commands. Because the failure reply respects the
- * interaction's deferred/replied state, users are never left on a stuck
- * "thinking..." state when a command throws after deferring.
- */
+// Defers the reply and owns the failure reply so commands never get stuck "thinking".
 export async function runCommand(
   interaction: ChatInputCommandInteraction,
   work: () => Promise<void>,

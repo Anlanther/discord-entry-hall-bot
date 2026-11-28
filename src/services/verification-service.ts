@@ -11,14 +11,17 @@ import {
   safeDelete,
 } from "../utils";
 
-/**
- * Evaluates a single monitor-channel message and, when it passes, assigns the
- * verified role. This is the single source of truth for verification, shared by
- * the real-time `messageCreate` event and the `/scan` command.
- *
- * The "already verified" guard ensures a user can never be verified or
- * announced twice, regardless of how the two entry points interleave.
- */
+// Synchronously claimed before any await; prevents concurrent verification of the same user.
+const inFlightUserIds = new Set<string>();
+
+// discord.js updates the member role cache asynchronously after roles.add().
+const verifiedUserIds = new Set<string>();
+
+export function resetVerificationGuard(): void {
+  inFlightUserIds.clear();
+  verifiedUserIds.clear();
+}
+
 export async function verifyMessage(
   message: Message,
   botMember: GuildMember,
@@ -46,51 +49,60 @@ export async function verifyMessage(
     };
   }
 
-  const member = await message.guild?.members
-    .fetch(message.author.id)
-    .catch(() => null);
-
-  if (!member) {
-    const deleted = canDelete ? await safeDelete(message) : false;
-    return {
-      status: "failed",
-      user: { username, reason: "could not fetch member", originalMessage },
-      deleted,
-    };
-  }
-
+  const userId = message.author.id;
   const processedUser: ProcessedUser = {
-    id: message.author.id,
+    id: userId,
     username,
     originalMessage,
   };
 
-  // Idempotency guard: never assign roles or announce a user who is already
-  // verified (e.g. when the real-time handler raced with the scan).
-  if (member.roles.cache.has(ROLES.VERIFIED)) {
+  // Claim before any await so concurrent handlers cannot both proceed.
+  if (verifiedUserIds.has(userId) || inFlightUserIds.has(userId)) {
     const deleted = canDelete ? await safeDelete(message) : false;
     return { status: "skipped", user: processedUser, deleted };
   }
-
-  if (!canAssign) {
-    return { status: "skipped", user: processedUser, deleted: false };
-  }
+  inFlightUserIds.add(userId);
 
   try {
-    await member.roles.add(ROLES.VERIFIED);
-    await member.roles.remove(ROLES.UNVERIFIED);
-  } catch (error) {
-    logger.error(
-      `Failed to assign roles to ${username}: ${(error as Error).message}`,
-    );
-    const deleted = canDelete ? await safeDelete(message) : false;
-    return {
-      status: "failed",
-      user: { username, reason: "failed to assign roles", originalMessage },
-      deleted,
-    };
-  }
+    const member = await message.guild?.members.fetch(userId).catch(() => null);
 
-  const deleted = canDelete ? await safeDelete(message) : false;
-  return { status: "passed", user: processedUser, deleted };
+    if (!member) {
+      const deleted = canDelete ? await safeDelete(message) : false;
+      return {
+        status: "failed",
+        user: { username, reason: "could not fetch member", originalMessage },
+        deleted,
+      };
+    }
+
+    if (member.roles.cache.has(ROLES.VERIFIED)) {
+      const deleted = canDelete ? await safeDelete(message) : false;
+      return { status: "skipped", user: processedUser, deleted };
+    }
+
+    if (!canAssign) {
+      return { status: "skipped", user: processedUser, deleted: false };
+    }
+
+    try {
+      await member.roles.add(ROLES.VERIFIED);
+      await member.roles.remove(ROLES.UNVERIFIED);
+    } catch (error) {
+      logger.error(
+        `Failed to assign roles to ${username}: ${(error as Error).message}`,
+      );
+      const deleted = canDelete ? await safeDelete(message) : false;
+      return {
+        status: "failed",
+        user: { username, reason: "failed to assign roles", originalMessage },
+        deleted,
+      };
+    }
+
+    verifiedUserIds.add(userId);
+    const deleted = canDelete ? await safeDelete(message) : false;
+    return { status: "passed", user: processedUser, deleted };
+  } finally {
+    inFlightUserIds.delete(userId);
+  }
 }

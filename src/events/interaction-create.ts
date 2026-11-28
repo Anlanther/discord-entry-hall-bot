@@ -5,8 +5,7 @@ export const event: BotEvent<"interactionCreate"> = {
   name: "interactionCreate",
   once: false,
 
-  // The user-facing error contract is owned by `runCommand` inside each
-  // command; this guard only logs, so a command can never be reported twice.
+  // Commands own user-facing errors; this guard only logs.
   async execute(client: ExtendedClient, interaction): Promise<void> {
     if (!interaction.isChatInputCommand()) return;
 

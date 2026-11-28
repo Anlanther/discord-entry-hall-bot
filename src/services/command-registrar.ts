@@ -3,11 +3,7 @@ import { getDiscordToken } from "../config/constants";
 import { ExtendedClient } from "../types";
 import { logger } from "../utils";
 
-/**
- * Registers the loaded slash commands with Discord. Global registration is
- * rate limited and can take up to an hour to propagate; during development,
- * set `DEV_GUILD_ID` to register to a single guild for instant updates.
- */
+// Global registration can take up to an hour to propagate; set DEV_GUILD_ID for instant updates.
 export async function registerCommands(client: ExtendedClient): Promise<void> {
   const applicationId = client.user?.id;
   if (!applicationId) {

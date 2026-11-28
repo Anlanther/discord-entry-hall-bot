@@ -1,11 +1,6 @@
 import type { GuildMember, Message } from "discord.js";
 import { vi } from "vitest";
 
-/**
- * Minimal structural mocks for the discord.js objects the services touch.
- * Each factory accepts only the fields a given test actually needs.
- */
-
 interface MockMessageOptions {
   id?: string;
   content: string;
@@ -54,6 +49,8 @@ interface MockMemberOptions {
   roleIds?: string[];
   addRejectsWith?: Error;
   removeRejectsWith?: Error;
+  // Set false to model discord.js's eventual role-cache update.
+  updateRoleCache?: boolean;
 }
 
 export interface MockMember {
@@ -67,13 +64,15 @@ export function createMockMember(options: MockMemberOptions = {}): MockMember {
   const id = options.id ?? "user-id";
   const roles = new Set(options.roleIds ?? []);
 
+  const updateRoleCache = options.updateRoleCache ?? true;
+
   const add = vi.fn(async (roleId: string) => {
     if (options.addRejectsWith) throw options.addRejectsWith;
-    roles.add(roleId);
+    if (updateRoleCache) roles.add(roleId);
   });
   const remove = vi.fn(async (roleId: string) => {
     if (options.removeRejectsWith) throw options.removeRejectsWith;
-    roles.delete(roleId);
+    if (updateRoleCache) roles.delete(roleId);
   });
 
   const roleCache = {

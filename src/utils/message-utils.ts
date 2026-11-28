@@ -4,15 +4,11 @@ import { logger } from "./logger";
 
 export const MESSAGE_PREVIEW_LENGTH = 100;
 
-/** Truncates message content for inclusion in logs and summaries. */
 export function previewMessage(content: string): string {
   return content.substring(0, MESSAGE_PREVIEW_LENGTH);
 }
 
-/**
- * Deletes a message, swallowing and logging any failure so one bad delete does
- * not abort the rest of a batch. Returns whether the message was deleted.
- */
+// Swallows delete failures so one bad message does not abort a batch.
 export async function safeDelete(message: Message): Promise<boolean> {
   try {
     await message.delete();
@@ -25,7 +21,6 @@ export async function safeDelete(message: Message): Promise<boolean> {
   }
 }
 
-/** Whether a message is one the bot should act on (monitor channel, not excluded). */
 export function isScannableMessage(message: Message): boolean {
   return (
     !message.author.bot &&

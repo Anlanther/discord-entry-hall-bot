@@ -1,6 +1,5 @@
 import { Client, TextChannel } from "discord.js";
 
-/** Fetches a channel and narrows it to a `TextChannel`, or returns `null`. */
 export async function fetchTextChannel(
   client: Client,
   channelId: string,

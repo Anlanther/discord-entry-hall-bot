@@ -28,8 +28,7 @@ export function eventHandler(client: Client): void {
       void execute(client as ExtendedClient, ...args);
     };
 
-    // Dynamic registration can't be typed against the ClientEvents map, so the
-    // emitter is narrowed to just `on`/`once` here.
+    // Dynamic events can't be typed against ClientEvents.
     const emitter = client as unknown as {
       on: (name: string, listener: (...args: any[]) => void) => void;
       once: (name: string, listener: (...args: any[]) => void) => void;

@@ -42,9 +42,6 @@ export const command: BotCommand = {
       const messagesList = await targetChannel.messages.fetch({ limit: 100 });
       logger.info(`Found ${messagesList.size} messages`);
 
-      // Process sequentially so a user who posted multiple messages is verified
-      // once: after the first message is handled the member cache reflects the
-      // verified role and the remaining messages are skipped by the guard.
       const outcomes: VerificationOutcome[] = [];
       for (const message of messagesList.values()) {
         if (!isScannableMessage(message)) continue;

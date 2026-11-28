@@ -30,18 +30,15 @@ function getEnvArray(key: string): string[] {
   return value.split(",").filter((item) => item.trim().length > 0);
 }
 
-// Bot token (validated lazily so it is read through a single owner)
 export function getDiscordToken(): string {
   return getEnvVariable("DISCORD_TOKEN");
 }
 
-// Role IDs
 export const ROLES = {
   VERIFIED: getEnvVariable("VERIFIED_ROLE_ID"),
   UNVERIFIED: getEnvVariable("UNVERIFIED_ROLE_ID"),
 } as const;
 
-// Channel IDs
 export const CHANNELS = {
   MONITOR: getEnvVariable("MONITOR_CHANNEL_ID"),
   CELEBRATION: getEnvVariable("CELEBRATION_CHANNEL_ID"),
@@ -50,10 +47,8 @@ export const CHANNELS = {
   CHAT: getEnvVariable("CHAT_CHANNEL_ID"),
 } as const;
 
-// Excluded users list
 export const EXCLUDED_USERS: string[] = getEnvArray("EXCLUDED_USERS");
 
-// Account age requirement in milliseconds
 const ACCOUNT_AGE_REQUIREMENT_DAYS = getEnvNumber(
   "ACCOUNT_AGE_REQUIREMENT_DAYS",
   30,
@@ -61,16 +56,13 @@ const ACCOUNT_AGE_REQUIREMENT_DAYS = getEnvNumber(
 export const ACCOUNT_AGE_REQUIREMENT_MS: number =
   ACCOUNT_AGE_REQUIREMENT_DAYS * 24 * 60 * 60 * 1000;
 
-// Prune period
 const UNVERIFIED_PRUNE_DAYS = getEnvNumber("UNVERIFIED_PRUNE_DAYS", 2);
 export const UNVERIFIED_PRUNE_PERIOD_MS: number =
   UNVERIFIED_PRUNE_DAYS * 24 * 60 * 60 * 1000;
 
-// Export types
 export type RoleId = (typeof ROLES)[keyof typeof ROLES];
 export type ChannelId = (typeof CHANNELS)[keyof typeof CHANNELS];
 
-// Optional: Export validation function to check all required env vars are present
 export function validateConfig(): void {
   const requiredVars = [
     "DISCORD_TOKEN",

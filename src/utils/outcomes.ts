@@ -7,7 +7,6 @@ import {
   VerificationOutcome,
 } from "../types";
 
-/** Aggregates verification outcomes into the counts shown in the scan summary. */
 export function summarizeOutcomes(
   outcomes: VerificationOutcome[],
 ): ScanSummary {

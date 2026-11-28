@@ -1,7 +1,6 @@
 import { vi } from "vitest";
 
-// The constants module reads these at import time, so they must exist before
-// any module under test (which imports constants) is loaded.
+// constants.ts reads these at import time.
 process.env.DISCORD_TOKEN ??= "test-token";
 process.env.VERIFIED_ROLE_ID ??= "verified-role";
 process.env.UNVERIFIED_ROLE_ID ??= "unverified-role";
@@ -11,7 +10,6 @@ process.env.BOT_CHANNEL_ID ??= "bot-channel";
 process.env.INTRODUCTIONS_CHANNEL_ID ??= "introductions-channel";
 process.env.CHAT_CHANNEL_ID ??= "chat-channel";
 
-// Keep test output focused on assertions.
 vi.mock("../utils/logger", () => ({
   logger: {
     info: vi.fn(),

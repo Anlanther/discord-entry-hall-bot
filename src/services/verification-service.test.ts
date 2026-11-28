@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { ROLES } from "../config/constants";
-import { verifyMessage } from "./verification-service";
+import { resetVerificationGuard, verifyMessage } from "./verification-service";
 import { createMockMember, createMockMessage } from "../test/factories";
 
 const VALID_CONTENT = [
@@ -23,6 +23,10 @@ const BOT_MEMBER = (() => {
 })() as unknown as Parameters<typeof verifyMessage>[1];
 
 describe("verifyMessage", () => {
+  beforeEach(() => {
+    resetVerificationGuard();
+  });
+
   it("passes a valid message and assigns the verified role", async () => {
     const member = createMockMember({
       id: "u1",
@@ -79,7 +83,6 @@ describe("verifyMessage", () => {
     expect(outcome.status).toBe("skipped");
     expect(already.add).not.toHaveBeenCalled();
     expect(already.remove).not.toHaveBeenCalled();
-    // The stale message is still cleaned up.
     expect(outcome.deleted).toBe(true);
   });
 
@@ -90,8 +93,6 @@ describe("verifyMessage", () => {
     });
     const guild = { members: { fetch: async () => member.member } };
 
-    // Two independent messages from the same user, as the real-time handler and
-    // the scan command could both encounter them.
     const first = createMockMessage({
       content: VALID_CONTENT,
       authorId: "u3",
@@ -113,9 +114,39 @@ describe("verifyMessage", () => {
     const passed = results.filter((r) => r.status === "passed");
     const skipped = results.filter((r) => r.status === "skipped");
 
-    // Exactly one pass; the other is skipped by the idempotency guard.
     expect(passed).toHaveLength(1);
     expect(skipped).toHaveLength(1);
+    expect(member.add).toHaveBeenCalledTimes(1);
+    expect(member.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not verify twice when the role cache lags behind the assignment", async () => {
+    // discord.js updates the member role cache asynchronously.
+    const member = createMockMember({
+      id: "u7",
+      roleIds: [ROLES.UNVERIFIED],
+      updateRoleCache: false,
+    });
+    const guild = { members: { fetch: async () => member.member } };
+
+    const first = createMockMessage({
+      content: VALID_CONTENT,
+      authorId: "u7",
+      username: "holly",
+      guild,
+    }).message;
+    const second = createMockMessage({
+      content: VALID_CONTENT,
+      authorId: "u7",
+      username: "holly",
+      guild,
+    }).message;
+
+    const firstOutcome = await verifyMessage(first, BOT_MEMBER);
+    const secondOutcome = await verifyMessage(second, BOT_MEMBER);
+
+    expect(firstOutcome.status).toBe("passed");
+    expect(secondOutcome.status).toBe("skipped");
     expect(member.add).toHaveBeenCalledTimes(1);
     expect(member.remove).toHaveBeenCalledTimes(1);
   });

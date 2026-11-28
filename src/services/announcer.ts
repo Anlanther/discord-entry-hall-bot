@@ -3,7 +3,6 @@ import { CHANNELS } from "../config/constants";
 import { FailedUser, ProcessedUser } from "../types";
 import { fetchTextChannel, logger, messages } from "../utils";
 
-/** Publishes a real-time pass: public welcome plus a BOT-channel log. */
 export async function announcePass(
   client: Client,
   user: ProcessedUser,
@@ -22,7 +21,6 @@ export async function announcePass(
   logger.success(`Verified ${user.username}`);
 }
 
-/** Publishes a real-time failure to the BOT channel. */
 export async function announceFail(
   client: Client,
   user: FailedUser,
@@ -30,7 +28,6 @@ export async function announceFail(
   await sendBotLog(client, messages.getRealtimeFailMessage(user));
 }
 
-/** Publishes a batch welcome for all users processed by `/scan`. */
 export async function announceBatch(
   client: Client,
   users: ProcessedUser[],
